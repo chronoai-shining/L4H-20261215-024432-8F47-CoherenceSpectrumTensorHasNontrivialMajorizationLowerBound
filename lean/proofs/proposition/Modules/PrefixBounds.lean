@@ -45,7 +45,8 @@ lemma PrefixBounds.prefix_average (values : List ℝ)
         values.length := by
       rw [← List.length_append, List.take_append_drop]
     exact_mod_cast hlengthNat
-  nlinarith
+  rw [← hsum, ← hlength]
+  nlinarith only [hcross]
 
 def PrefixBounds.spike (size : ℕ) (first rest : ℝ) : Fin size → ℝ :=
   fun index => if index.val = 0 then first else rest
@@ -66,7 +67,7 @@ lemma PrefixBounds.spike_sum (size : ℕ) (hsize : 0 < size) (first rest : ℝ) 
   cases size with
   | zero => omega
   | succ size =>
-    simp [PrefixBounds.spike, Fin.sum_univ_succ]
+    simp [PrefixBounds.spike, Fin.sum_univ_succ, nsmul_eq_mul]
 
 lemma PrefixBounds.spike_majorized (size : ℕ) (hsize : 1 < size)
     (first rest : ℝ) (hbalance : first + ((size : ℝ) - 1) * rest = 1)
@@ -79,7 +80,7 @@ lemma PrefixBounds.spike_majorized (size : ℕ) (hsize : 1 < size)
   | succ size =>
     have hsizepos : (0 : ℝ) < size := by exact_mod_cast (by omega : 0 < size)
     have hbalance' : first + (size : ℝ) * rest = 1 := by
-      simpa only [Nat.cast_add, Nat.cast_one, add_sub_cancel_right] using hbalance
+      simpa only [Nat.cast_succ, Nat.cast_add, Nat.cast_one, add_sub_cancel_right] using hbalance
     have htailSorted : (List.ofFn (fun index : Fin size => values index.succ)).Pairwise
         (fun left right => right ≤ left) := by
       apply List.pairwise_ofFn.mpr
@@ -105,7 +106,9 @@ lemma PrefixBounds.spike_majorized (size : ℕ) (hsize : 1 < size)
             ((List.ofFn (fun index : Fin size => values index.succ)).take count).sum := by
           have hnonnegative : 0 ≤ ((size : ℝ) - count) * (values 0 - first) :=
             mul_nonneg (sub_nonneg.mpr hcountReal) (sub_nonneg.mpr hfirst)
-          nlinarith
+          have hscaled := congrArg (fun value : ℝ => (count : ℝ) * value) hbalance'
+          apply (mul_le_mul_iff_of_pos_left hsizepos).mp
+          nlinarith only [haverage, hnonnegative, hscaled]
         simpa [List.ofFn_succ, PrefixBounds.spike, List.ofFn_const,
           List.take_replicate, Nat.min_eq_left hcountSize', nsmul_eq_mul] using hprefix
     · rw [List.sum_ofFn, List.sum_ofFn, hsum,
@@ -127,4 +130,5 @@ lemma PrefixBounds.uniform_majorized (size : ℕ) (hsize : 0 < size)
       (div_le_iff₀ hsizeReal).mpr haverage
     simpa [AlvarezTensorBound.uniform, List.ofFn_const, List.take_replicate,
       Nat.min_eq_left hcountSize, nsmul_eq_mul, div_eq_mul_inv] using hquotient
-  · simp [List.sum_ofFn, hsum, AlvarezTensorBound.uniform, ne_of_gt hsizeReal]
+  · simp [List.sum_ofFn, hsum, AlvarezTensorBound.uniform, nsmul_eq_mul,
+      ne_of_gt hsizeReal]
